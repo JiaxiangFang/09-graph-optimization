@@ -189,17 +189,6 @@ Eigen::Matrix3d skew(Eigen::Vector3d v)
 void IMUPreIntegrator::UpdateState(void) {
     static double T = 0.0;
 
-    static Eigen::Vector3d w_mid = Eigen::Vector3d::Zero();
-    static Eigen::Vector3d a_mid = Eigen::Vector3d::Zero();
-
-    static Sophus::SO3d prev_theta_ij = Sophus::SO3d();
-    static Sophus::SO3d curr_theta_ij = Sophus::SO3d();
-    static Sophus::SO3d d_theta_ij = Sophus::SO3d();
-
-    static Eigen::Matrix3d dR_inv = Eigen::Matrix3d::Zero();
-    static Eigen::Matrix3d prev_R = Eigen::Matrix3d::Identity();
-    static Eigen::Matrix3d curr_R = Eigen::Matrix3d::Identity();
-
     //
     // parse measurements:
     //
@@ -237,18 +226,18 @@ void IMUPreIntegrator::UpdateState(void) {
     // TODO: a. update mean:
     //
     // 1. get w_mid:
-    w_mid = (curr_w + prev_w) * 0.50;
+    Eigen::Vector3d w_mid = (curr_w + prev_w) * 0.50;
+
+    Eigen::Matrix3d prev_R = state.theta_ij_.matrix();
 
     // 2. update relative orientation, so3:
     Eigen::Vector3d rotation_vector = w_mid * T;
-    d_theta_ij = Sophus::SO3d::exp(rotation_vector);
-    curr_theta_ij *= d_theta_ij;
-    state.theta_ij_ = curr_theta_ij;
+    Sophus::SO3d d_theta_ij = Sophus::SO3d::exp(rotation_vector);
+    state.theta_ij_ *= d_theta_ij;
 
     // 3. get a_mid:
-    prev_R = curr_R;
-    curr_R = curr_theta_ij.matrix();
-    a_mid = (curr_R * curr_a + prev_R * prev_a) * 0.50;
+    Eigen::Matrix3d curr_R = state.theta_ij_.matrix();
+    Eigen::Vector3d a_mid = (curr_R * curr_a + prev_R * prev_a) * 0.50;
 
     // 4. update relative translation:
     state.alpha_ij_ += state.beta_ij_ * T + 0.50 * a_mid * T * T;
@@ -315,7 +304,7 @@ void IMUPreIntegrator::UpdateState(void) {
     // 
     // TODO: 5. update Jacobian:
     //
-    J_ *= F_;
+    J_ = F_ * J_;
 }
 
 } // namespace lidar_localization

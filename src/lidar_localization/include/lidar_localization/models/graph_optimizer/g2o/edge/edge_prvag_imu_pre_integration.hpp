@@ -90,12 +90,9 @@ public:
 
 		_error.block<3, 1>(INDEX_P, 0) = ori_i.inverse() * (pos_j - pos_i - vel_i * T_ + 
 											0.5 * g_ * T_ * T_) - corrected_P;
-		/*Eigen::Quaterniond q = (corrected_R.inverse() * ori_i.inverse() * ori_j).unit_quaternion();
-		if (q.w() < 0) {
-			q.coeffs() = -q.coeffs(); // 同时反转 x, y, z, w
-		}
-		_error.block<3, 1>(INDEX_R, 0) = 2.0 * q.vec();*/
-		_error.block<3, 1>(INDEX_R, 0) = (corrected_R.inverse() * ori_i.inverse() * ori_j).log();
+		Eigen::Quaterniond q = (corrected_R.inverse() * ori_i.inverse() * ori_j).unit_quaternion();
+		_error.block<3, 1>(INDEX_R, 0) = 2.0 * q.vec();
+		// _error.block<3, 1>(INDEX_R, 0) = (corrected_R.inverse() * ori_i.inverse() * ori_j).log();
 		_error.block<3, 1>(INDEX_V, 0) = ori_i.inverse() * (vel_j - vel_i + g_ * T_) - 
 											corrected_V;
 		_error.block<3, 1>(INDEX_A, 0) = b_a_j - b_a_i;
@@ -148,12 +145,12 @@ public:
 		Eigen::Vector3d d_b_g_i = b_g_i - _measurement.block<3, 1>(INDEX_G, 0);
 		Sophus::SO3d corrected_ORI = Sophus::SO3d::exp(_measurement.block<3, 1>(INDEX_R, 0)) * 
 									Sophus::SO3d::exp(J_.block<3, 3>(INDEX_R, INDEX_G) * d_b_g_i);
-		Eigen::Quaterniond h = (ori_j.inverse() * ori_i).unit_quaternion(), k = corrected_ORI.unit_quaternion();
 		// 2.姿态残差雅可比
 		// 2.1 对i时刻 姿态、陀螺仪bias
-		/*Eigen::Vector3d hv = h.vec(), kv = k.vec();
-		_jacobianOplusXi.block<3, 3>(INDEX_R, INDEX_R) = - (hv * kv.transpose() + (h.w() * I + skew(hv)) * 
-														(k.w() * I - skew(kv)));
+		Eigen::Quaterniond h = (ori_j.inverse() * ori_i).unit_quaternion(), k = corrected_ORI.unit_quaternion();
+		Eigen::Vector3d hv = h.vec(), kv = k.vec();
+		_jacobianOplusXi.block<3, 3>(INDEX_R, INDEX_R) = hv * kv.transpose() - (h.w() * I + skew(hv)) * 
+														(k.w() * I - skew(kv));
 		
 		h = (ori_j.inverse() * ori_i * corrected_ORI).unit_quaternion();
 		hv = h.vec();
@@ -162,9 +159,9 @@ public:
 		// 2.2 对j时刻 姿态
 		h = (corrected_ORI.inverse() * ori_i.inverse() * ori_j).unit_quaternion();
 		hv = h.vec();
-		_jacobianOplusXj.block<3, 3>(INDEX_R, INDEX_R) = h.w() * I + skew(hv);*/
+		_jacobianOplusXj.block<3, 3>(INDEX_R, INDEX_R) = h.w() * I + skew(hv);
 		
-		// 2.姿态残差雅可比 (基于李代数 Log-map 和 BCH 公式求导)
+		/*// 2.姿态残差雅可比 (基于李代数 Log-map 和 BCH 公式求导)
 		Eigen::Vector3d e_R = _error.block<3, 1>(INDEX_R, 0); // 直接复用 computeError 中算好的残差
 		
 		// 近似计算右雅可比的逆和左雅可比的逆
@@ -176,7 +173,7 @@ public:
 		_jacobianOplusXi.block<3, 3>(INDEX_R, INDEX_G) = - Jl_inv * J_.block<3, 3>(INDEX_R, INDEX_G);
 
 		// 2.2 对j时刻 姿态
-		_jacobianOplusXj.block<3, 3>(INDEX_R, INDEX_R) = Jr_inv;
+		_jacobianOplusXj.block<3, 3>(INDEX_R, INDEX_R) = Jr_inv;*/
 
 
 		// 3.速度残差雅可比
